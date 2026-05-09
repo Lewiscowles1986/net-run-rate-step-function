@@ -2,6 +2,9 @@
 
 A modernized, local-first sandbox for experimenting with **AWS Step Functions** and **Lambda** using Node.js, TypeScript, and LocalStack.
 
+## Forked from
+https://github.com/vikasgarghb/net-run-rate-calculator
+
 ## Why this Sandbox?
 
 Net Run Rate is a notoriously fiddly calculation in cricket. This project provides a controlled environment to:
