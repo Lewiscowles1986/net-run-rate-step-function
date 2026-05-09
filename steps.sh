@@ -1,38 +1,56 @@
-docker-compose up -d
+#!/bin/bash
+set -e
 
-npm i && npm run build
+# Build
+npm run build
 
+# Zip
 cd dist
-
-zip -r ./createMatches.zip ./createMatchesHandler.js
-zip -r ./calculateRunRate.zip ./calculateRunRateHandler.js
-
+zip -r ./createMatches.zip ./createMatchesHandler.mjs ./createMatchesHandler.mjs.map
+zip -r ./calculateRunRate.zip ./calculateRunRateHandler.mjs ./calculateRunRateHandler.mjs.map
 cd ..
 
-awslocal lambda create-function --function-name CreateMatchesFunction --runtime nodejs12.x --handler createMatchesHandler.handler --role arn:aws:iam::012345678901:role/DummyRole --zip-file fileb://dist/createMatches.zip
-awslocal lambda create-function --function-name CalculateRunRateFunction --runtime nodejs12.x --handler calculateRunRateHandler.handler --role arn:aws:iam::012345678901:role/DummyRole --zip-file fileb://dist/calculateRunRate.zip
+# AWS Setup
+export AWS_ACCESS_KEY_ID=test
+export AWS_SECRET_ACCESS_KEY=test
+export AWS_DEFAULT_REGION=us-east-1
+ENDPOINT=http://localhost:4566
+SF_ENDPOINT=http://localhost:8083
 
-aws stepfunctions --endpoint http://localhost:8083 create-state-machine --definition file://state-machine.json --name "NetRunRateCalculatorStateMachine" --role-arn "arn:aws:iam::012345678901:role/DummyRole"
+# Cleanup old functions/state machine
+aws lambda delete-function --endpoint-url $ENDPOINT --function-name CreateMatchesFunction || true
+aws lambda delete-function --endpoint-url $ENDPOINT --function-name CalculateRunRateFunction || true
+aws stepfunctions --endpoint-url $SF_ENDPOINT delete-state-machine --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:NetRunRateCalculatorStateMachine || true
 
-aws stepfunctions --endpoint http://localhost:8083 start-execution --state-machine arn:aws:states:us-east-1:123456789012:stateMachine:NetRunRateCalculatorStateMachine --name test --input "{\"teamA\":\"India\", \"teamB\": \"Australia\", \"numMatches\": 3, \"matchType\": \"t20\"}"
+# Create functions
+aws lambda create-function \
+    --endpoint-url $ENDPOINT \
+    --function-name CreateMatchesFunction \
+    --runtime nodejs20.x \
+    --handler createMatchesHandler.handler \
+    --role arn:aws:iam::000000000000:role/DummyRole \
+    --zip-file fileb://dist/createMatches.zip
 
-function shutdown() {
-  echo $1
-  echo $2
-  docker-compose down -v
-  exit $3
-}
+aws lambda create-function \
+    --endpoint-url $ENDPOINT \
+    --function-name CalculateRunRateFunction \
+    --runtime nodejs20.x \
+    --handler calculateRunRateHandler.handler \
+    --role arn:aws:iam::000000000000:role/DummyRole \
+    --zip-file fileb://dist/calculateRunRate.zip
 
-while true; do
-  output=$(aws stepfunctions --endpoint http://localhost:8083 describe-execution --execution-arn arn:aws:states:us-east-1:123456789012:execution:NetRunRateCalculatorStateMachine:test 2>&1)
+echo "Waiting for functions to be active..."
+aws lambda wait function-active-v2 --endpoint-url $ENDPOINT --function-name CreateMatchesFunction
+aws lambda wait function-active-v2 --endpoint-url $ENDPOINT --function-name CalculateRunRateFunction
 
-  case $output in
-  *'SUCCEEDED'*)
-    shutdown "${GREEN}***EXECUTION SUCCESSFUL!***${NC}" "$output" "0"
-    ;;
+# Create state machine
+aws stepfunctions --endpoint-url $SF_ENDPOINT create-state-machine \
+    --definition file://state-machine.json \
+    --name "NetRunRateCalculatorStateMachine" \
+    --role-arn "arn:aws:iam::000000000000:role/DummyRole"
 
-  *'FAILED'*)
-    shutdown "${RED}***EXECUTION FAILED!***${NC}" "$output" "1"
-    ;;
-  esac
-done
+# Start execution
+aws stepfunctions --endpoint-url $SF_ENDPOINT start-execution \
+    --state-machine arn:aws:states:us-east-1:123456789012:stateMachine:NetRunRateCalculatorStateMachine \
+    --name test-execution-$(date +%s) \
+    --input "{\"teamA\":\"India\", \"teamB\": \"Australia\", \"numMatches\": 3, \"matchType\": \"t20\"}"

@@ -13,3 +13,6 @@ dist
 
 # VSCode
 .vscode
+
+# LocalStack
+localstack/
