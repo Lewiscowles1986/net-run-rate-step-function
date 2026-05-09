@@ -1,4 +1,4 @@
-# Net Run Rate (NRR) Calculator Sandbox
+# 🏏 Net Run Rate (NRR) Calculator Sandbox 🏏
 
 A modernized, local-first sandbox for experimenting with **AWS Step Functions** and **Lambda** using Node.js, TypeScript, and LocalStack.
 
@@ -18,7 +18,7 @@ Net Run Rate is a notoriously fiddly calculation in cricket. This project provid
 
 ## Architecture
 
-The workflow is a linear pipeline. In its current "Sandbox" state, it is optimized for simplicity and happy-path testing.
+The workflow is a linear pipeline. In its current "Sandbox" state, it is optimized for simplicity and happy-path testing. 🏏🏟️
 
 ```mermaid
 stateDiagram-v2
@@ -28,13 +28,13 @@ stateDiagram-v2
 
     state CreateMatches {
         direction ltr
-        Task1: Randomize Scores
-        Task2: Generate Match Data
+        Task1: 🎲 Randomize Scores
+        Task2: 📊 Generate Match Data
     }
     state CalculateRunRate {
         direction ltr
-        Calc1: Aggregate Runs/Overs
-        Calc2: Compute NRR
+        Calc1: ➕ Aggregate Runs/Overs
+        Calc2: 📉 Compute NRR
     }
 ```
 
